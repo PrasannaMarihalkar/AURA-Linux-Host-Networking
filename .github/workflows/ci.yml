@@ -5,9 +5,13 @@ on:
     branches:
       - main
       - 'feat/**'
+      - 'portfolio/**'
   pull_request:
     branches:
       - main
+
+permissions:
+  contents: read
 
 jobs:
   test:

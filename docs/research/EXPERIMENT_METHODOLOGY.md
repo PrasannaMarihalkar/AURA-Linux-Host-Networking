@@ -46,22 +46,22 @@ Averaging percentiles across time windows produces statistically invalid numbers
 To eliminate aggregation distortion, AURA implements a rigorous dual-layer measurement pipeline:
 1. **Windowed Operational Summaries (`client_window.jsonl`):** Real-time 1-second summaries enabling online diagnosis and closed-loop control.
 2. **Raw Latency Sidecars (`*_raw_latencies.csv`):** Per-request millisecond-precision records containing:
-   $$\{\text{request\_id}, \text{start\_monotonic\_s}, \text{end\_monotonic\_s}, \text{latency\_ms}, \text{http\_status}\}$$
-   Offline analysis tools (`aura/analysis.py`, `aura/plotter.py`) ingest all raw sidecar records across the entire experiment run, pooling the exact distribution to calculate true mathematical pooled quantiles ($P50_{\text{pooled}}, P99_{\text{pooled}}, P99.9_{\text{pooled}}$) and Cumulative Distribution Functions (CDFs).
+   $$\{\text{run\_id}, \text{scenario}, \text{window\_id}, \text{latency\_ms}\}$$
+   Offline analysis tools (`analysis/aggregate.py`, `analysis/plot_results.py`) ingest windowed summaries and raw sidecar records across runs to compute median/max window summaries, CDF plots, and latency timelines.
 
 ---
 
 ## 4. Statistical Tail Sufficiency Guardrails
 
 Tail percentiles become statistically meaningless if the sample size is insufficient to support the quantile rank:
-- **P99 Requirement:** Minimum $N \ge 100$ samples. With fewer than 100 samples, a single sample represents $> 1\%$ of the population, making the 99th percentile statistically undetermined.
-- **P99.9 Requirement:** Minimum $N \ge 1000$ samples. With fewer than 1000 samples, the 99.9th percentile cannot be resolved without fabrication.
+- **P99 Requirement:** Minimum $N \ge 100$ samples (`"exploratory"` for $100 \le N < 10{,}000$; `"minimum_tail_count_met"` for $N \ge 10{,}000$). With fewer than 100 samples, a single sample represents $> 1\%$ of the population, making the 99th percentile statistically undetermined.
+- **P99.9 Requirement:** Minimum $N \ge 1000$ samples (`"exploratory"` for $1000 \le N < 100{,}000$; `"minimum_tail_count_met"` for $N \ge 100{,}000$).
 
 ### Operational Enforcement
 AURA enforces this in `aura/diagnosis.py` and `aura/contracts.py`:
 ```python
-p99_status = "sufficient" if sample_count >= 100 else "insufficient"
-p999_status = "sufficient" if sample_count >= 1000 else "insufficient"
+p99_status = "minimum_tail_count_met" if sample_count >= 10_000 else ("exploratory" if sample_count >= 100 else "insufficient")
+p999_status = "minimum_tail_count_met" if sample_count >= 100_000 else ("exploratory" if sample_count >= 1000 else "insufficient")
 ```
 When `p99_status == "insufficient"`, the diagnosis engine **must** return:
 $$\text{diagnosis} = \text{"uncertain"}, \quad \text{action} = \text{"no\_op"}$$

@@ -319,6 +319,14 @@ def test_runtime_queue_saturation_backpressure(tmp_path: Path, mock_telemetry_sa
         data = json.loads(exc_info.value.read().decode("utf-8"))
         assert data["error"] == "runtime_backpressure"
 
+        # HTTP 503 rejected record must NOT have been persisted to JSONL storage
+        ingested_log = results_dir / "client_window_ingested.jsonl"
+        persisted_lines = [
+            json.loads(line)
+            for line in ingested_log.read_text(encoding="utf-8").strip().splitlines()
+        ]
+        assert [r["window_id"] for r in persisted_lines] == [1]
+
     finally:
         runtime.shutdown()
 

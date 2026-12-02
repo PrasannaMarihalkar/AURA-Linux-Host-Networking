@@ -104,7 +104,7 @@ Full regression test run executed via `pytest -v tests/`:
 platform win32 -- Python 3.13.0, pytest-8.3.4, pluggy-1.5.0
 cachedir: .pytest_cache
 hypothesis profile 'default'
-rootdir: C:\Users\prasa\.gemini\antigravity\scratch\AURA-Linux-Host-Networking
+rootdir: <repo-root>/AURA-Linux-Host-Networking
 plugins: anyio-4.14.0, hypothesis-6.170.14
 collected 188 items
 
