@@ -135,34 +135,32 @@ class AuraController:
         if client_window is not None:
             client_report_mono = client_window.get("server_received_at_monotonic_s")
             client_report_boot_id = client_window.get("server_boot_id", "")
-            if client_report_mono is not None:
-                client_stale, report_age_s, reason = check_monotonic_freshness(
-                    server_monotonic_now=now_mono,
-                    report_monotonic_s=client_report_mono,
-                    current_server_boot_id=current_boot_id,
-                    report_server_boot_id=client_report_boot_id,
-                    max_report_age_s=max_client_age_s,
-                )
-                if client_stale:
-                    is_stale = True
-                if reason == "server_boot_id_mismatch":
-                    boot_id_mismatch = True
+            client_stale, report_age_s, reason = check_monotonic_freshness(
+                server_monotonic_now=now_mono,
+                report_monotonic_s=client_report_mono,
+                current_server_boot_id=current_boot_id,
+                report_server_boot_id=client_report_boot_id,
+                max_report_age_s=max_client_age_s,
+            )
+            if client_stale:
+                is_stale = True
+            if reason == "server_boot_id_mismatch":
+                boot_id_mismatch = True
 
         if host_snapshot is not None:
             host_snap_mono = host_snapshot.get("snapshot_monotonic_s")
             host_snap_boot_id = host_snapshot.get("host_boot_id", "")
-            if host_snap_mono is not None:
-                host_stale, host_snap_age_s, host_reason = check_monotonic_freshness(
-                    server_monotonic_now=now_mono,
-                    report_monotonic_s=host_snap_mono,
-                    current_server_boot_id=current_boot_id,
-                    report_server_boot_id=host_snap_boot_id,
-                    max_report_age_s=max_host_age_s,
-                )
-                if host_stale:
-                    is_stale = True
-                if host_reason == "server_boot_id_mismatch":
-                    boot_id_mismatch = True
+            host_stale, host_snap_age_s, host_reason = check_monotonic_freshness(
+                server_monotonic_now=now_mono,
+                report_monotonic_s=host_snap_mono,
+                current_server_boot_id=current_boot_id,
+                report_server_boot_id=host_snap_boot_id,
+                max_report_age_s=max_host_age_s,
+            )
+            if host_stale:
+                is_stale = True
+            if host_reason == "server_boot_id_mismatch":
+                boot_id_mismatch = True
 
         # Run diagnosis engine
         diag_result = evaluate_candidate_diagnosis(

@@ -418,17 +418,6 @@ def evaluate_candidate_diagnosis(
             "conflicting_evidence": False,
         }
 
-    # If latency is degraded but no host signals explain it (e.g., network path delay, client bottleneck)
-    if latency_degraded:
-        evidence.append("Tail latency elevated without corroborating host CPU PSI or softnet congestion signals.")
-        return {
-            "label": "uncertain",
-            "confidence": None,
-            "evidence": evidence,
-            "limitations": limitations,
-            "conflicting_evidence": False,
-        }
-
     # Default conservative outcome
     return {
         "label": "uncertain",

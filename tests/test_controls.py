@@ -290,3 +290,31 @@ def test_controller_never_imports_or_calls_controls():
     assert "set_cpu_weight" not in controller_src
     assert "aura.controls" not in diagnosis_src
     assert "set_cpu_weight" not in diagnosis_src
+
+
+def test_cgroup_rollback_failure_reports_failed_status(tmp_path: Path, monkeypatch):
+    """Verify set_cpu_weight_transactional returns status='failed' when rollback write fails."""
+    from aura.controls import cgroup_cpu
+
+    slice_dir = tmp_path / "aura-app.slice"
+    slice_dir.mkdir()
+    weight_file = slice_dir / "cpu.weight"
+    weight_file.write_text("100\n", encoding="utf-8")
+
+    call_count = {"n": 0}
+    real_write = Path.write_text
+
+    def fake_write(self, data, *args, **kwargs):
+        call_count["n"] += 1
+        if call_count["n"] == 1:
+            # First write (target) succeeds superficially, but readback returns mismatched 150
+            return real_write(self, "150\n", *args, **kwargs)
+        # Second write (rollback) fails
+        raise OSError("Simulated cgroup write failure during rollback")
+
+    monkeypatch.setattr(Path, "write_text", fake_write)
+    res = cgroup_cpu.set_cpu_weight_transactional("aura-app.slice", 200, cgroup_root=tmp_path)
+    assert res["status"] == "failed"
+    assert res["rollback_attempted"] is True
+    assert res["rollback_verified"] is False
+    assert "rollback error" in (res.get("error") or "")

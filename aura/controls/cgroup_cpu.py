@@ -180,16 +180,26 @@ def set_cpu_weight_transactional(
     rollback_result = restore_cpu_weight(slice_name, original_weight, cgroup_root)
     rollback_verified = rollback_result["status"] == "applied"
 
+    rollback_status = "rolled_back" if rollback_verified else "failed"
+    reason = (
+        f"Readback mismatch (expected {weight}, observed {verified_weight}); rolled back to {original_weight}."
+        if rollback_verified
+        else f"Readback mismatch (expected {weight}, observed {verified_weight}) and rollback failed."
+    )
+    error_msg = f"Readback verification failed: expected {weight}, got {verified_weight}"
+    if not rollback_verified and rollback_result.get("error"):
+        error_msg = f"{error_msg}; rollback error: {rollback_result['error']}"
+
     return {
         "type": "cpu_weight",
-        "status": "rolled_back",
-        "reason": f"Readback mismatch (expected {weight}, observed {verified_weight}); rolled back to {original_weight}.",
+        "status": rollback_status,
+        "reason": reason,
         "before": {"slice": slice_name, "weight": original_weight},
         "requested": {"slice": slice_name, "weight": weight},
         "after": {"slice": slice_name, "weight": rollback_result["after"]["weight"]},
         "rollback_attempted": True,
         "rollback_verified": rollback_verified,
-        "error": f"Readback verification failed: expected {weight}, got {verified_weight}",
+        "error": error_msg,
     }
 
 

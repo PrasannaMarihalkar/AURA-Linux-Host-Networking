@@ -378,6 +378,17 @@ class AuraRequestHandler(BaseHTTPRequestHandler):
                 )
                 return
 
+            # Notify optional runtime callback or handoff queue BEFORE persisting
+            # so HTTP 503 backpressure rejections never leave partial/duplicate JSONL rows.
+            on_report_ingested = getattr(server, "on_report_ingested", None)
+            if on_report_ingested is not None:
+                try:
+                    on_report_ingested(enriched_record)
+                except Exception as exc:
+                    logger.error("on_report_ingested handoff rejected with backpressure: %s", exc)
+                    self._send_error_json(503, "runtime_backpressure", f"Controller queue backpressure: {exc}")
+                    return
+
             # Persistence: thread-safe append to JSONL storage
             storage = getattr(server, "storage", None)
             if storage is not None:
@@ -386,16 +397,6 @@ class AuraRequestHandler(BaseHTTPRequestHandler):
                 except Exception as exc:
                     logger.error("Failed to persist enriched report: %s", exc)
                     self._send_error_json(500, "storage_error", "Failed to persist enriched measurement record.")
-                    return
-
-            # Notify optional runtime callback or handoff queue (enforce backpressure)
-            on_report_ingested = getattr(server, "on_report_ingested", None)
-            if on_report_ingested is not None:
-                try:
-                    on_report_ingested(enriched_record)
-                except Exception as exc:
-                    logger.error("on_report_ingested handoff rejected with backpressure: %s", exc)
-                    self._send_error_json(503, "runtime_backpressure", f"Controller queue backpressure: {exc}")
                     return
 
             # Commit to dedup cache

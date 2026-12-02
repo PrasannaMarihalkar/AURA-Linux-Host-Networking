@@ -132,12 +132,12 @@ AURA-Linux-Host-Networking/
 │   └── plot_results.py                      # Latency distribution and timeline plotter
 ├── tests/
 │   ├── __init__.py
-│   ├── test_contracts.py                   # Pytest suite for contract schemas and semantic rules (48 tests)
+│   ├── test_contracts.py                   # Pytest suite for contract schemas and semantic rules (64 tests)
 │   ├── test_server.py                      # Pytest suite for HTTP server endpoints and ingestion (28 tests)
-│   ├── test_controller.py                  # Pytest suite for diagnosis engine & controller loop (39 tests)
-│   ├── test_telemetry.py                   # Pytest suite for Linux host telemetry collection (26 tests)
+│   ├── test_controller.py                  # Pytest suite for diagnosis engine & controller loop (18 tests)
+│   ├── test_telemetry.py                   # Pytest suite for Linux host telemetry collection (25 tests)
 │   ├── test_client.py                      # Pytest suite for benchmark client and coordinator (28 tests)
-│   ├── test_controls.py                    # Pytest suite for cgroup CPU and RPS controls (18 tests)
+│   ├── test_controls.py                    # Pytest suite for cgroup CPU and RPS controls (19 tests)
 │   ├── test_analysis.py                    # Pytest suite for analysis aggregators and plotters (4 tests)
 │   └── test_runtime.py                     # Pytest suite for end-to-end runtime integration (4 tests)
 ├── requirements.txt                         # Runtime dependencies (jsonschema)
@@ -159,7 +159,7 @@ pip install -r requirements-dev.txt
 # 2. Syntax compilation check across modules
 python3 -m compileall -q aura analysis tests scripts
 
-# 3. Run complete test suite using pytest (188 tests: 186 passed, 2 environment skipped)
+# 3. Run complete test suite using pytest (190 collected: 188 passed, 2 Linux-only skipped on Windows; 190/190 on Linux with matplotlib)
 python3 -m pytest -v tests/
 
 # 4. Validate all contract schemas, fixtures, and configuration files

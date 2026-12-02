@@ -190,13 +190,15 @@ def read_softnet_stat() -> dict | None:
 
         result = {}
 
-        # Check if lines have an explicit CPU ID in column 11 (12+ fields)
-        first_row_fields = lines[0].split()
+        # Check if lines have an explicit CPU ID in column 12 (0-indexed, 13+ fields on Linux 5.x/6.x)
+        # Note: column 11 is flow_limit_count (often 00000000 on all rows).
         has_explicit_cpu_id = False
-        if len(first_row_fields) >= 12:
+        if all(len(line.split()) >= 13 for line in lines):
             try:
-                cpu_candidate = int(first_row_fields[11], 16)
-                if cpu_candidate in possible_cpus:
+                candidate_ids = [int(line.split()[12], 16) for line in lines]
+                if len(set(candidate_ids)) == len(candidate_ids) and all(
+                    cid in possible_cpus for cid in candidate_ids
+                ):
                     has_explicit_cpu_id = True
             except ValueError:
                 has_explicit_cpu_id = False
@@ -204,9 +206,7 @@ def read_softnet_stat() -> dict | None:
         if has_explicit_cpu_id:
             for line in lines:
                 values = line.split()
-                if len(values) < 12:
-                    return None
-                cpu_id = int(values[11], 16)
+                cpu_id = int(values[12], 16)
                 if cpu_id not in possible_cpus or cpu_id in result:
                     return None
                 processed = int(values[0], 16)

@@ -167,7 +167,7 @@ def test_softnet_parser(tmp_path, monkeypatch):
     reason="Linux proc filesystem required",
 )
 def test_real_snapshot_matches_schema():
-    schema_path = Path("contracts/host_snapshot.schema.json")
+    schema_path = Path(__file__).resolve().parent.parent / "contracts" / "host_snapshot.schema.json"
     schema = json.loads(schema_path.read_text())
 
     telemetry._BASELINE = None
@@ -179,6 +179,8 @@ def test_real_snapshot_matches_schema():
     assert snapshot["interval_duration_s"] > 0
     assert snapshot["schema_version"] == "1.2"
     assert snapshot["host_boot_id"]
+    assert snapshot["softnet_processed_delta_per_cpu"] is not None
+    assert snapshot["softnet_processed_delta_per_cpu"] is not None
 
 
 @pytest.mark.skipif(
@@ -186,9 +188,8 @@ def test_real_snapshot_matches_schema():
     reason="Linux proc filesystem required",
 )
 def test_successive_snapshots_match_schema():
-    schema = json.loads(
-        Path("contracts/host_snapshot.schema.json").read_text()
-    )
+    schema_path = Path(__file__).resolve().parent.parent / "contracts" / "host_snapshot.schema.json"
+    schema = json.loads(schema_path.read_text())
 
     telemetry._BASELINE = None
 
@@ -447,3 +448,28 @@ def test_rx_overrun_delta():
     snapshot = telemetry._build_snapshot(current, previous)
 
     assert snapshot["interface_rx_over_errors_delta"] == 10
+
+
+def test_softnet_linux6_15_column_cpu_id_parsing(tmp_path, monkeypatch):
+    """Regression test: Linux 5.x/6.x /proc/net/softnet_stat has flow_limit_count in col 11 and cpu_id in col 12."""
+    proc_net = tmp_path / "proc" / "net"
+    proc_net.mkdir(parents=True)
+    sys_cpu = tmp_path / "sys" / "devices" / "system" / "cpu"
+    sys_cpu.mkdir(parents=True)
+    (sys_cpu / "possible").write_text("0-1\n", encoding="utf-8")
+    (sys_cpu / "online").write_text("0-1\n", encoding="utf-8")
+
+    # 15 hex columns: col 11 is 00000000 on all rows, col 12 is 00000000 / 00000001 (cpu_id)
+    (proc_net / "softnet_stat").write_text(
+        "00000064 00000002 00000001 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000\n"
+        "000000c8 00000004 00000003 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000000 00000001 00000000 00000000\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(telemetry, "PROC_ROOT", tmp_path / "proc")
+    monkeypatch.setattr(telemetry, "SYS_CPU_ROOT", sys_cpu)
+
+    parsed = telemetry.read_softnet_stat()
+    assert parsed == {
+        0: {"processed": 0x64, "dropped": 2, "time_squeeze": 1},
+        1: {"processed": 0xC8, "dropped": 4, "time_squeeze": 3},
+    }
